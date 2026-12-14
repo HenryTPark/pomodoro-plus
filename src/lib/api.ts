@@ -36,15 +36,18 @@ function getCsrfToken(): string | null {
 
 let csrfBootstrapPromise: Promise<void> | null = null;
 
-async function ensureCsrfCookie(): Promise<void> {
+async function ensureCsrfCookie(signal?: AbortSignal | null): Promise<void> {
   if (getCsrfToken()) {
     return;
   }
 
   if (!csrfBootstrapPromise) {
-    csrfBootstrapPromise = fetch(`${API_BASE_URL}/api/health/`, {
-      credentials: "include",
-    }).then(() => undefined);
+    csrfBootstrapPromise = apiRequest("/api/health/", { signal })
+      .then(() => undefined)
+      .catch((error) => {
+        csrfBootstrapPromise = null;
+        throw error;
+      });
   }
 
   await csrfBootstrapPromise;
@@ -84,7 +87,7 @@ export async function apiRequest<T>(
   }
 
   if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
-    await ensureCsrfCookie();
+    await ensureCsrfCookie(options.signal);
     const csrfToken = getCsrfToken();
     if (csrfToken) {
       headers.set("X-CSRFToken", csrfToken);
@@ -145,12 +148,14 @@ export function buildGoogleAuthUrl(state: string): string {
 }
 
 export const authApi = {
-  getCurrentUser: () => apiRequest<AuthUser>("/api/auth/user/"),
+  getCurrentUser: (signal: AbortSignal) =>
+    apiRequest<AuthUser>("/api/auth/user/", { signal }),
 
-  loginWithGoogleCode: (code: string) =>
+  loginWithGoogleCode: (code: string, signal: AbortSignal) =>
     apiRequest<AuthUser>("/api/auth/google/", {
       method: "POST",
       body: JSON.stringify({ code }),
+      signal,
     }),
 
   logout: () =>

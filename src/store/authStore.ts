@@ -6,6 +6,10 @@ import {
   type AuthUser,
 } from "@/lib/api";
 
+import { SERVER_WAKE_TIMEOUT_MS, ServerWakeError, waitForServer } from "@/lib/serverWake";
+
+export type SignInStatus = "idle" | "waking" | "unreachable" | "timeout" | "failed";
+
 export type AuthStatus =
   | "idle"
   | "loading"
@@ -17,8 +21,9 @@ const GOOGLE_OAUTH_STATE_KEY = "pomodoro-plus:google-oauth-state";
 interface AuthState {
   user: AuthUser | null;
   status: AuthStatus;
-  initialize: () => Promise<void>;
-  loginWithGoogle: () => void;
+  signInStatus: SignInStatus;
+  initialize: (retry?: boolean) => Promise<boolean>;
+  loginWithGoogle: () => Promise<void>;
   completeGoogleLogin: (code: string, state: string | null) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -55,40 +60,56 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
   user: null,
   status: "idle",
 
-  initialize: async () => {
-    if (get().status === "loading") {
-      return;
+  signInStatus: "idle",
+
+  initialize: async (retry = false) => {
+    const expectedStatus = retry ? "unauthenticated" : "loading";
+    if (retry) {
+      if (get().status !== expectedStatus || get().signInStatus !== "idle") return false;
+    } else {
+      if (get().status !== "idle") return false;
+      set({ status: expectedStatus });
     }
 
-    set({ status: "loading" });
-
     try {
-      const user = await authApi.getCurrentUser();
-      setAuthenticated(set, user);
+      const user = await authApi.getCurrentUser(AbortSignal.timeout(8_000));
+      if (get().status === expectedStatus && get().signInStatus === "idle") {
+        setAuthenticated(set, user);
+      }
+      return false;
     } catch (error) {
-      if (error instanceof ApiError && error.status === 403) {
+      if (get().status === expectedStatus && !retry) {
         set({ user: null, status: "unauthenticated" });
-        return;
       }
 
-      logAuthError("initialize failed", error);
-      set({ user: null, status: "unauthenticated" });
+      if (error instanceof ApiError && [401, 403].includes(error.status)) {
+        return false;
+      }
+      return true;
     }
   },
 
-  loginWithGoogle: () => {
-    const state =
-      typeof crypto !== "undefined" && "randomUUID" in crypto
-        ? crypto.randomUUID()
-        : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  loginWithGoogle: async () => {
+    if (get().signInStatus === "waking") return;
+    set({ signInStatus: "waking" });
 
-    sessionStorage.setItem(GOOGLE_OAUTH_STATE_KEY, state);
+    const state = crypto.randomUUID?.() ??
+      Array.from(crypto.getRandomValues(new Uint32Array(4)), (value) =>
+        value.toString(16).padStart(8, "0"),
+      ).join("");
 
     try {
-      window.location.assign(buildGoogleAuthUrl(state));
+      const url = buildGoogleAuthUrl(state);
+      await waitForServer();
+      sessionStorage.setItem(GOOGLE_OAUTH_STATE_KEY, state);
+      window.location.assign(url);
     } catch (error) {
-      logAuthError("loginWithGoogle failed", error);
-      sessionStorage.removeItem(GOOGLE_OAUTH_STATE_KEY);
+      if (error instanceof ServerWakeError) {
+        set({ signInStatus: error.reason });
+      } else {
+        logAuthError("loginWithGoogle failed", error);
+        set({ signInStatus: "failed" });
+      }
     }
   },
 
@@ -97,18 +118,16 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
     sessionStorage.removeItem(GOOGLE_OAUTH_STATE_KEY);
 
     if (!state || !expectedState || state !== expectedState) {
-      logAuthError("completeGoogleLogin state mismatch", {
-        state,
-        expectedState: expectedState ?? null,
-      });
       set({ user: null, status: "unauthenticated" });
-      return;
+      throw new Error("Google OAuth state mismatch");
     }
 
     set({ status: "loading" });
 
     try {
-      const user = await authApi.loginWithGoogleCode(code);
+      const deadline = AbortSignal.timeout(SERVER_WAKE_TIMEOUT_MS);
+      await waitForServer(deadline);
+      const user = await authApi.loginWithGoogleCode(code, deadline);
       setAuthenticated(set, user);
     } catch (error) {
       logAuthError("completeGoogleLogin failed", error);
