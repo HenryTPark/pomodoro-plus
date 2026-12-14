@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-export type AppView = 'timer' | 'settings' | 'history' | 'insights';
+export type AppView = 'timer' | 'settings' | 'history';
 
 interface UIState {
   // UI state
