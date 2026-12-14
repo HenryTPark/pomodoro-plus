@@ -36,15 +36,18 @@ function getCsrfToken(): string | null {
 
 let csrfBootstrapPromise: Promise<void> | null = null;
 
-async function ensureCsrfCookie(): Promise<void> {
+async function ensureCsrfCookie(signal?: AbortSignal | null): Promise<void> {
   if (getCsrfToken()) {
     return;
   }
 
   if (!csrfBootstrapPromise) {
-    csrfBootstrapPromise = fetch(`${API_BASE_URL}/api/health/`, {
-      credentials: "include",
-    }).then(() => undefined);
+    csrfBootstrapPromise = apiRequest("/api/health/", { signal })
+      .then(() => undefined)
+      .catch((error) => {
+        csrfBootstrapPromise = null;
+        throw error;
+      });
   }
 
   await csrfBootstrapPromise;
@@ -84,7 +87,7 @@ export async function apiRequest<T>(
   }
 
   if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
-    await ensureCsrfCookie();
+    await ensureCsrfCookie(options.signal);
     const csrfToken = getCsrfToken();
     if (csrfToken) {
       headers.set("X-CSRFToken", csrfToken);
@@ -145,12 +148,14 @@ export function buildGoogleAuthUrl(state: string): string {
 }
 
 export const authApi = {
-  getCurrentUser: () => apiRequest<AuthUser>("/api/auth/user/"),
+  getCurrentUser: (signal: AbortSignal) =>
+    apiRequest<AuthUser>("/api/auth/user/", { signal }),
 
-  loginWithGoogleCode: (code: string) =>
+  loginWithGoogleCode: (code: string, signal: AbortSignal) =>
     apiRequest<AuthUser>("/api/auth/google/", {
       method: "POST",
       body: JSON.stringify({ code }),
+      signal,
     }),
 
   logout: () =>
@@ -322,67 +327,4 @@ export const syncApi = {
       method: "POST",
       body: JSON.stringify(snapshot),
     }),
-};
-
-export type InsightRangeKey = "7d" | "30d" | "all";
-
-export type InsightStatus = "queued" | "processing" | "completed" | "failed";
-
-export type InsightConfidence = "high" | "medium" | "low";
-
-export interface InsightPattern {
-  title: string;
-  evidence: string;
-  confidence: InsightConfidence;
-}
-
-export interface InsightTemplateRecommendation {
-  template_label: string;
-  reason: string;
-  suggested_experiment: string;
-}
-
-export interface InsightResult {
-  summary: string;
-  patterns: InsightPattern[];
-  template_recommendations: InsightTemplateRecommendation[];
-  warnings: string[];
-  next_steps: string[];
-}
-
-export interface ApiInsightRequest {
-  id: number;
-  status: InsightStatus;
-  range_key: InsightRangeKey;
-  timezone: string;
-  result: InsightResult | null;
-  error_code: string | null;
-  error_detail: string | null;
-  created_at: string;
-  started_at: string | null;
-  completed_at: string | null;
-}
-
-export interface InsightCreateInput {
-  range: InsightRangeKey;
-}
-
-export interface InsightApiErrorBody {
-  error_code?: string;
-  detail?: string;
-}
-
-export const insightsApi = {
-  create: (input: InsightCreateInput) =>
-    apiRequest<ApiInsightRequest>("/api/insights/", {
-      method: "POST",
-      body: JSON.stringify(input),
-    }),
-
-  get: (id: number) => apiRequest<ApiInsightRequest>(`/api/insights/${id}/`),
-
-  getLatest: (range: InsightRangeKey) =>
-    apiRequest<ApiInsightRequest>(
-      `/api/insights/latest/?range=${encodeURIComponent(range)}`,
-    ),
 };

@@ -11,6 +11,7 @@ import { useAuthStore } from '@/store/authStore';
 import { ThemeProvider } from '@/components/ThemeProvider';
 import { bootstrapSync, setupWriteThrough, teardownSync } from '@/lib/sync';
 import { finalizeStaleSessionIfNeeded } from '@/lib/staleSession';
+import { waitForServer } from '@/lib/serverWake';
 
 const stores = [
   useSettingsStore,
@@ -38,7 +39,13 @@ export function Providers({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    void initializeAuth();
+    const health = waitForServer().then(() => true, () => false);
+    // The callback owns auth state until it exchanges the Google code.
+    if (window.location.pathname === '/auth/callback/google') return;
+
+    void Promise.all([initializeAuth(), health]).then(([shouldRetry, isReady]) => {
+      if (shouldRetry && isReady) void initializeAuth(true);
+    });
   }, [hydrated, initializeAuth]);
 
   useEffect(() => {
