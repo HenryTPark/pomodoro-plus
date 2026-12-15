@@ -13,7 +13,7 @@ export default function NavBar() {
   const { view, setView } = useUIStore();
 
   return (
-    <nav className="border-b border-border bg-card/95 dark:shadow-xl dark:shadow-slate-950/20 backdrop-blur-xl">
+    <nav className="relative z-10 border-b border-border bg-card/95 dark:shadow-xl dark:shadow-slate-950/20 backdrop-blur-xl">
       <div className="mx-auto max-w-7xl px-3 sm:px-8 lg:px-10">
         <div className="flex h-[var(--nav-height)] items-center justify-between">
           <div className="shrink-0">
