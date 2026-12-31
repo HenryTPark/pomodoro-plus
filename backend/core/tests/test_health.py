@@ -11,7 +11,9 @@ class HealthCheckTests(TestCase):
         response = self.client.get(reverse("health"))
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(response.json(), {"status": "ok"})
+        payload = response.json()
+        self.assertEqual(payload["status"], "ok")
+        self.assertTrue(payload.get("csrfToken"))
 
     def test_health_sets_csrf_cookie(self):
         response = self.client.get(reverse("health"))

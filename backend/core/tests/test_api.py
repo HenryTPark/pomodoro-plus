@@ -1,7 +1,6 @@
 from datetime import datetime, timezone as dt_timezone
 
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError
 from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 from rest_framework import status
@@ -710,8 +709,10 @@ class ProfileApiEdgeTests(ApiTestCase):
                 "long_break_minutes": 15,
                 "cycle": 4,
                 "active_template_label": "Classic",
+                "active_tag": None,
                 "theme": "neon",
                 "sound_enabled": True,
+                "timezone": "UTC",
             },
             format="json",
         )
@@ -728,8 +729,10 @@ class ProfileApiEdgeTests(ApiTestCase):
                 "long_break_minutes": 15,
                 "cycle": 4,
                 "active_template_label": "Classic",
+                "active_tag": None,
                 "theme": "dark",
                 "sound_enabled": True,
+                "timezone": "UTC",
             },
             format="json",
         )
@@ -739,16 +742,16 @@ class ProfileApiEdgeTests(ApiTestCase):
         profile = UserProfile.objects.get(user=self.user)
         self.assertEqual(profile.focus_minutes, 25)
 
-    def test_put_profile_omitted_fields_keep_existing_values(self):
+    def test_put_profile_omitted_fields_return_400(self):
         response = self.client.put(
             reverse("profile"),
             {"focus_minutes": 30},
             format="json",
         )
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         profile = UserProfile.objects.get(user=self.user)
-        self.assertEqual(profile.focus_minutes, 30)
+        self.assertEqual(profile.focus_minutes, 25)
         self.assertEqual(profile.break_minutes, 5)
         self.assertEqual(profile.theme, "dark")
 
@@ -1221,7 +1224,7 @@ class SyncApiEdgeTests(ApiTestCase):
 
 
 class DuplicateWriteApiTests(TransactionTestCase):
-    """Uniqueness is enforced in the database; duplicate POSTs currently 500."""
+    """Duplicate POSTs are rejected or treated as idempotent retries."""
 
     def setUp(self):
         self.user = User.objects.create_user(
@@ -1233,19 +1236,19 @@ class DuplicateWriteApiTests(TransactionTestCase):
         self.client.force_authenticate(user=self.user)
 
     def test_duplicate_template_label_does_not_create_second_row(self):
-        with self.assertRaises(IntegrityError):
-            self.client.post(
-                reverse("template-list"),
-                {
-                    "label": "Classic",
-                    "focus": 20,
-                    "short_break": 4,
-                    "long_break": 12,
-                    "cycle": 5,
-                },
-                format="json",
-            )
+        response = self.client.post(
+            reverse("template-list"),
+            {
+                "label": "Classic",
+                "focus": 20,
+                "short_break": 4,
+                "long_break": 12,
+                "cycle": 5,
+            },
+            format="json",
+        )
 
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(
             Template.objects.filter(user=self.user, label="Classic").count(),
             1,
@@ -1266,13 +1269,14 @@ class DuplicateWriteApiTests(TransactionTestCase):
         first = self.client.post(reverse("session-list"), payload, format="json")
         self.assertEqual(first.status_code, status.HTTP_201_CREATED)
 
-        with self.assertRaises(IntegrityError):
-            self.client.post(
-                reverse("session-list"),
-                {**payload, "duration_seconds": 12},
-                format="json",
-            )
+        duplicate = self.client.post(
+            reverse("session-list"),
+            {**payload, "duration_seconds": 12},
+            format="json",
+        )
 
+        self.assertEqual(duplicate.status_code, status.HTTP_200_OK)
+        self.assertEqual(duplicate.data["client_id"], "dup-session")
         events = SessionEvent.objects.filter(user=self.user, client_id="dup-session")
         self.assertEqual(events.count(), 1)
         self.assertEqual(events.get().duration_seconds, 1500)

@@ -214,6 +214,7 @@ describe("sync client", () => {
     });
     await vi.waitFor(() => {
       expect(templatesUpdate).toHaveBeenCalledWith(1, {
+        label: "Classic",
         focus: 26,
         short_break: 5,
         long_break: 15,
