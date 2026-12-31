@@ -1,3 +1,5 @@
+// CommonJS helper used by local tooling; keep require() for Node execution.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
 const { RedisMemoryServer } = require("redis-memory-server");
 
 const redis = new RedisMemoryServer({

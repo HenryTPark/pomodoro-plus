@@ -84,6 +84,10 @@ The active timer state stays client-only and is not synced.
 | Command | Where | Description |
 |---------|-------|-------------|
 | `npm run dev` | repo root | Start Next.js dev server |
+| `npm test` | repo root | Run frontend unit/component tests (Vitest) |
+| `npm run test:e2e` | repo root | Run Playwright end-to-end tests |
+| `npm run lint` | repo root | Lint the Next.js app |
+| `npm run build` | repo root | Production build |
 | `python manage.py runserver` | `backend/` | Start Django API |
 | `python manage.py test` | `backend/` | Run backend test suite |
 | `docker compose up -d db` | `backend/` | Start PostgreSQL |

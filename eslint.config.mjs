@@ -17,6 +17,10 @@ const eslintConfig = defineConfig([
     "**/venv/**",
     // Archive capture harness kept for the ai-insights-archive tag.
     "scripts/**",
+    "coverage/**",
+    "playwright-report/**",
+    "test-results/**",
+    "blob-report/**",
   ]),
 ]);
 
