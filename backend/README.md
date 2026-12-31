@@ -58,7 +58,7 @@ All routes are under `/api/`:
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| `GET` | `/api/health/` | no | Health check (sets CSRF cookie) |
+| `GET` | `/api/health/` | no | Health check (sets CSRF cookie and returns `csrfToken`) |
 | `POST` | `/api/auth/google/` | no | Exchange Google auth code for session |
 | `POST` | `/api/auth/logout/` | yes | End session |
 | `GET` | `/api/auth/user/` | yes | Current user |

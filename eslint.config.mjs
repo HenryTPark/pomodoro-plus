@@ -15,6 +15,8 @@ const eslintConfig = defineConfig([
     // Python virtualenv lives under backend/ and contains third-party JS.
     "**/.venv/**",
     "**/venv/**",
+    // Archive capture harness kept for the ai-insights-archive tag.
+    "scripts/**",
     "coverage/**",
     "playwright-report/**",
     "test-results/**",

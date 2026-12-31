@@ -36,12 +36,14 @@ describe("api client", () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input);
       if (url.endsWith("/api/health/")) {
-        document.cookie = "csrftoken=health-token";
-        return new Response(JSON.stringify({ status: "ok" }), { status: 200 });
+        return new Response(
+          JSON.stringify({ status: "ok", csrfToken: "health-body-token" }),
+          { status: 200 },
+        );
       }
 
       const headers = new Headers(init?.headers);
-      expect(headers.get("X-CSRFToken")).toBe("health-token");
+      expect(headers.get("X-CSRFToken")).toBe("health-body-token");
       expect(init?.credentials).toBe("include");
       return new Response(JSON.stringify({ detail: "ok" }), { status: 200 });
     });

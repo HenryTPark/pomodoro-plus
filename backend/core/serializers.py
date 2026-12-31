@@ -31,10 +31,14 @@ class UserSerializer(UserDetailsSerializer):
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
+    focus_minutes = serializers.IntegerField(min_value=1)
+    break_minutes = serializers.IntegerField(min_value=1)
+    long_break_minutes = serializers.IntegerField(min_value=1)
+    cycle = serializers.IntegerField(min_value=1)
     active_tag = serializers.CharField(
-        max_length=50, required=False, allow_null=True, allow_blank=True
+        max_length=50, required=True, allow_null=True, allow_blank=True
     )
-    timezone = serializers.CharField(max_length=64, required=False)
+    timezone = serializers.CharField(max_length=64, required=True)
 
     class Meta:
         model = UserProfile
@@ -49,6 +53,11 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "sound_enabled",
             "timezone",
         )
+        extra_kwargs = {
+            "active_template_label": {"required": True},
+            "theme": {"required": True},
+            "sound_enabled": {"required": True},
+        }
 
     def validate_active_tag(self, value: str | None) -> str | None:
         return normalize_tag(value)
@@ -58,6 +67,11 @@ class UserProfileSerializer(serializers.ModelSerializer):
 
 
 class TemplateSerializer(serializers.ModelSerializer):
+    focus = serializers.IntegerField(min_value=1)
+    short_break = serializers.IntegerField(min_value=1)
+    long_break = serializers.IntegerField(min_value=1)
+    cycle = serializers.IntegerField(min_value=1)
+
     class Meta:
         model = Template
         fields = (
@@ -74,6 +88,17 @@ class TemplateSerializer(serializers.ModelSerializer):
     def validate_label(self, value: str) -> str:
         if self.instance and self.instance.is_builtin and self.instance.label != value:
             raise serializers.ValidationError("Built-in template labels cannot be renamed.")
+
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+        if user is not None and getattr(user, "is_authenticated", False):
+            duplicates = Template.objects.filter(user=user, label=value)
+            if self.instance is not None:
+                duplicates = duplicates.exclude(pk=self.instance.pk)
+            if duplicates.exists():
+                raise serializers.ValidationError(
+                    "A template with this label already exists."
+                )
         return value
 
 

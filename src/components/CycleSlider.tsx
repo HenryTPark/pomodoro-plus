@@ -44,6 +44,7 @@ export default function CycleSlider({
         min={min}
         max={max}
         step={step}
+        aria-label={label}
         className={compact ? "mt-[clamp(0.375rem,1vh,0.75rem)]" : "mt-2"}
       />
     </div>

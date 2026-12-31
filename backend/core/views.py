@@ -1,3 +1,4 @@
+from django.db import IntegrityError
 from rest_framework import mixins, status, viewsets
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -41,6 +42,23 @@ class TemplateViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         return Template.objects.filter(user=self.request.user)
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        try:
+            self.perform_create(serializer)
+        except IntegrityError:
+            return Response(
+                {"label": ["A template with this label already exists."]},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        headers = self.get_success_headers(serializer.data)
+        return Response(
+            serializer.data,
+            status=status.HTTP_201_CREATED,
+            headers=headers,
+        )
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user, is_builtin=False)
@@ -86,6 +104,41 @@ class SessionEventViewSet(
         if event_type:
             queryset = queryset.filter(event_type=event_type)
         return queryset
+
+    def create(self, request, *args, **kwargs):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        client_id = serializer.validated_data["client_id"]
+        existing = SessionEvent.objects.filter(
+            user=request.user,
+            client_id=client_id,
+        ).first()
+        if existing is not None:
+            return Response(
+                self.get_serializer(existing).data,
+                status=status.HTTP_200_OK,
+            )
+
+        try:
+            self.perform_create(serializer)
+        except IntegrityError:
+            existing = SessionEvent.objects.filter(
+                user=request.user,
+                client_id=client_id,
+            ).first()
+            if existing is None:
+                raise
+            return Response(
+                self.get_serializer(existing).data,
+                status=status.HTTP_200_OK,
+            )
+
+        headers = self.get_success_headers(serializer.data)
+        return Response(
+            serializer.data,
+            status=status.HTTP_201_CREATED,
+            headers=headers,
+        )
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)

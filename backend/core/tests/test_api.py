@@ -1,7 +1,6 @@
 from datetime import datetime, timezone as dt_timezone
 
 from django.contrib.auth import get_user_model
-from django.db import IntegrityError
 from django.test import TestCase, TransactionTestCase
 from django.urls import reverse
 from rest_framework import status
@@ -69,6 +68,7 @@ class ProfileApiTests(ApiTestCase):
                 "long_break_minutes": 15,
                 "cycle": 4,
                 "active_template_label": "Classic",
+                "active_tag": None,
                 "theme": "dark",
                 "sound_enabled": True,
                 "timezone": "Not/A_Timezone",
@@ -93,6 +93,7 @@ class ProfileApiTests(ApiTestCase):
                 "active_tag": "   ",
                 "theme": "dark",
                 "sound_enabled": True,
+                "timezone": "UTC",
             },
             format="json",
         )
@@ -101,6 +102,37 @@ class ProfileApiTests(ApiTestCase):
         profile = UserProfile.objects.get(user=self.user)
         self.assertIsNone(profile.active_tag)
         self.assertIsNone(response.data["active_tag"])
+
+    def test_put_profile_requires_full_payload(self):
+        response = self.client.put(
+            reverse("profile"),
+            {"focus_minutes": 40},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        profile = UserProfile.objects.get(user=self.user)
+        self.assertEqual(profile.focus_minutes, 25)
+
+    def test_put_profile_rejects_zero_durations(self):
+        response = self.client.put(
+            reverse("profile"),
+            {
+                "focus_minutes": 0,
+                "break_minutes": 5,
+                "long_break_minutes": 15,
+                "cycle": 4,
+                "active_template_label": "Classic",
+                "active_tag": None,
+                "theme": "dark",
+                "sound_enabled": True,
+                "timezone": "UTC",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("focus_minutes", response.data)
 
 
 class TemplateApiTests(ApiTestCase):
@@ -127,6 +159,65 @@ class TemplateApiTests(ApiTestCase):
         template = Template.objects.get(user=self.user, label="Custom")
         self.assertFalse(template.is_builtin)
 
+    def test_create_duplicate_template_returns_400(self):
+        payload = {
+            "label": "Custom",
+            "focus": 20,
+            "short_break": 4,
+            "long_break": 12,
+            "cycle": 5,
+        }
+        first = self.client.post(reverse("template-list"), payload, format="json")
+        second = self.client.post(reverse("template-list"), payload, format="json")
+
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(second.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Template.objects.filter(user=self.user, label="Custom").count(), 1)
+
+    def test_create_template_rejects_zero_durations(self):
+        response = self.client.post(
+            reverse("template-list"),
+            {
+                "label": "Zero",
+                "focus": 0,
+                "short_break": 5,
+                "long_break": 15,
+                "cycle": 4,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("focus", response.data)
+
+    def test_update_template_accepts_full_put_payload(self):
+        created = self.client.post(
+            reverse("template-list"),
+            {
+                "label": "Custom",
+                "focus": 20,
+                "short_break": 4,
+                "long_break": 12,
+                "cycle": 5,
+            },
+            format="json",
+        )
+        response = self.client.put(
+            reverse("template-detail", args=[created.data["id"]]),
+            {
+                "label": "Custom",
+                "focus": 30,
+                "short_break": 6,
+                "long_break": 18,
+                "cycle": 3,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        template = Template.objects.get(pk=created.data["id"])
+        self.assertEqual(template.focus, 30)
+
     def test_cannot_delete_builtin_template(self):
         template = Template.objects.get(user=self.user, label="Classic")
 
@@ -134,6 +225,25 @@ class TemplateApiTests(ApiTestCase):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertTrue(Template.objects.filter(pk=template.pk).exists())
+
+    def test_cannot_rename_builtin_template(self):
+        template = Template.objects.get(user=self.user, label="Deep Work")
+
+        response = self.client.put(
+            reverse("template-detail", args=[template.pk]),
+            {
+                "label": "Deep Work Renamed",
+                "focus": template.focus,
+                "short_break": template.short_break,
+                "long_break": template.long_break,
+                "cycle": template.cycle,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        template.refresh_from_db()
+        self.assertEqual(template.label, "Deep Work")
 
     def test_templates_scoped_to_user(self):
         other = User.objects.create_user(username="other@example.com", email="other@example.com")
@@ -167,6 +277,23 @@ class SessionApiTests(ApiTestCase):
         event = SessionEvent.objects.get(user=self.user, client_id="local-1")
         self.assertIsNone(event.tag)
         self.assertIsNone(response.data["tag"])
+
+        duplicate = self.client.post(
+            reverse("session-list"),
+            {
+                "event_type": "completed",
+                "mode": "focus",
+                "template_label": "Classic",
+                "session_count": 1,
+                "duration_seconds": 1500,
+                "client_id": "local-1",
+                "occurred_at": "2026-06-22T10:00:00Z",
+            },
+            format="json",
+        )
+        self.assertEqual(duplicate.status_code, status.HTTP_200_OK)
+        self.assertEqual(SessionEvent.objects.filter(user=self.user).count(), 1)
+        self.assertEqual(duplicate.data["client_id"], "local-1")
 
     def test_create_session_with_tag(self):
         response = self.client.post(
@@ -582,8 +709,10 @@ class ProfileApiEdgeTests(ApiTestCase):
                 "long_break_minutes": 15,
                 "cycle": 4,
                 "active_template_label": "Classic",
+                "active_tag": None,
                 "theme": "neon",
                 "sound_enabled": True,
+                "timezone": "UTC",
             },
             format="json",
         )
@@ -600,8 +729,10 @@ class ProfileApiEdgeTests(ApiTestCase):
                 "long_break_minutes": 15,
                 "cycle": 4,
                 "active_template_label": "Classic",
+                "active_tag": None,
                 "theme": "dark",
                 "sound_enabled": True,
+                "timezone": "UTC",
             },
             format="json",
         )
@@ -611,16 +742,16 @@ class ProfileApiEdgeTests(ApiTestCase):
         profile = UserProfile.objects.get(user=self.user)
         self.assertEqual(profile.focus_minutes, 25)
 
-    def test_put_profile_omitted_fields_keep_existing_values(self):
+    def test_put_profile_omitted_fields_return_400(self):
         response = self.client.put(
             reverse("profile"),
             {"focus_minutes": 30},
             format="json",
         )
 
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         profile = UserProfile.objects.get(user=self.user)
-        self.assertEqual(profile.focus_minutes, 30)
+        self.assertEqual(profile.focus_minutes, 25)
         self.assertEqual(profile.break_minutes, 5)
         self.assertEqual(profile.theme, "dark")
 
@@ -1093,7 +1224,7 @@ class SyncApiEdgeTests(ApiTestCase):
 
 
 class DuplicateWriteApiTests(TransactionTestCase):
-    """Uniqueness is enforced in the database; duplicate POSTs currently 500."""
+    """Duplicate POSTs are rejected or treated as idempotent retries."""
 
     def setUp(self):
         self.user = User.objects.create_user(
@@ -1105,19 +1236,19 @@ class DuplicateWriteApiTests(TransactionTestCase):
         self.client.force_authenticate(user=self.user)
 
     def test_duplicate_template_label_does_not_create_second_row(self):
-        with self.assertRaises(IntegrityError):
-            self.client.post(
-                reverse("template-list"),
-                {
-                    "label": "Classic",
-                    "focus": 20,
-                    "short_break": 4,
-                    "long_break": 12,
-                    "cycle": 5,
-                },
-                format="json",
-            )
+        response = self.client.post(
+            reverse("template-list"),
+            {
+                "label": "Classic",
+                "focus": 20,
+                "short_break": 4,
+                "long_break": 12,
+                "cycle": 5,
+            },
+            format="json",
+        )
 
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertEqual(
             Template.objects.filter(user=self.user, label="Classic").count(),
             1,
@@ -1138,13 +1269,14 @@ class DuplicateWriteApiTests(TransactionTestCase):
         first = self.client.post(reverse("session-list"), payload, format="json")
         self.assertEqual(first.status_code, status.HTTP_201_CREATED)
 
-        with self.assertRaises(IntegrityError):
-            self.client.post(
-                reverse("session-list"),
-                {**payload, "duration_seconds": 12},
-                format="json",
-            )
+        duplicate = self.client.post(
+            reverse("session-list"),
+            {**payload, "duration_seconds": 12},
+            format="json",
+        )
 
+        self.assertEqual(duplicate.status_code, status.HTTP_200_OK)
+        self.assertEqual(duplicate.data["client_id"], "dup-session")
         events = SessionEvent.objects.filter(user=self.user, client_id="dup-session")
         self.assertEqual(events.count(), 1)
         self.assertEqual(events.get().duration_seconds, 1500)

@@ -8,7 +8,10 @@ export {
   defaultTemplates,
   MAX_TEMPLATES,
   MAX_TAG_LENGTH,
+  MAX_TEMPLATE_LABEL_LENGTH,
+  isBuiltinTemplateLabel,
   normalizeTag,
+  normalizeTemplateLabel,
   type Template,
   type Templates,
 } from './settingsStore';

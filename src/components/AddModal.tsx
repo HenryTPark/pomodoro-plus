@@ -16,7 +16,12 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import TimeSlider from "@/components/TimeSlider";
 import CycleSlider from "@/components/CycleSlider";
-import { MAX_TEMPLATES, useSettingsStore } from "@/store";
+import {
+  MAX_TEMPLATE_LABEL_LENGTH,
+  MAX_TEMPLATES,
+  normalizeTemplateLabel,
+  useSettingsStore,
+} from "@/store";
 
 export default function AddModal() {
   const { templates, addTemplate, changeTemplate, setTemplateLabel } =
@@ -35,13 +40,14 @@ export default function AddModal() {
       return;
     }
 
-    if (!newName.trim()) {
+    const label = normalizeTemplateLabel(newName);
+    if (!label) {
       alert("Please enter a template name.");
       return;
     }
 
-    if (templates.hasOwnProperty(newName)) {
-      alert(`${newName} Template is already in use.`);
+    if (templates.hasOwnProperty(label)) {
+      alert(`${label} Template is already in use.`);
       return;
     }
 
@@ -52,9 +58,9 @@ export default function AddModal() {
       cycle: newCycle,
     };
 
-    addTemplate(newName, newTemplate);
+    addTemplate(label, newTemplate);
     changeTemplate(newTemplate);
-    setTemplateLabel(newName);
+    setTemplateLabel(label);
 
     // Reset form
     setNewName("");
@@ -72,6 +78,7 @@ export default function AddModal() {
           variant="ghost"
           size="icon"
           title="Add new template"
+          aria-label="Add new template"
           className="cursor-pointer"
         >
           <Plus className="size-8" />
@@ -121,6 +128,7 @@ export default function AddModal() {
               id="template-name"
               placeholder="e.g. Intense Focus"
               value={newName}
+              maxLength={MAX_TEMPLATE_LABEL_LENGTH}
               onChange={(e) => setNewName(e.target.value)}
               className="text-2xl md:text-2xl font-semibold placeholder:text-2xl h-12"
             />

@@ -6,7 +6,7 @@ contains a **Next.js** frontend at the repo root and a **Django** API in
 
 ## AI Insights (archived)
 
-AI Insights turned completed focus history into a short coaching write-up: summary, patterns, template suggestions, warnings, and next steps. It is preserved on the [`ai-insights-archive`](https://github.com/HenryTPark/pomodoro-plus/tree/ai-insights-archive) tag. Full architecture, tradeoffs, and why it is being retired: [docs/ai-insights/README.md](docs/ai-insights/README.md).
+AI Insights turned completed focus history into a short coaching write-up: summary, patterns, template suggestions, warnings, and next steps. It is preserved on the [`ai-insights-archive`](https://github.com/HenryTPark/pomodoro-plus/tree/ai-insights-archive) tag. Full architecture, tradeoffs, and why it was retired: [docs/ai-insights/README.md](docs/ai-insights/README.md).
 
 ![AI Insights demo](docs/ai-insights/ai-insights-demo.gif)
 

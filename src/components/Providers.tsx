@@ -9,7 +9,7 @@ import {
 } from '@/store';
 import { useAuthStore } from '@/store/authStore';
 import { ThemeProvider } from '@/components/ThemeProvider';
-import { bootstrapSync, setupWriteThrough, teardownSync } from '@/lib/sync';
+import { bootstrapSync, teardownSync } from '@/lib/sync';
 import { finalizeStaleSessionIfNeeded } from '@/lib/staleSession';
 import { waitForServer } from '@/lib/serverWake';
 
@@ -55,14 +55,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
     let cleanupWriteThrough: (() => void) | undefined;
 
-    void bootstrapSync()
-      .then((cleanup) => {
-        cleanupWriteThrough = cleanup;
-      })
-      .catch((error) => {
-        console.error('[sync] initial sync failed; continuing with local data', error);
-        cleanupWriteThrough = setupWriteThrough();
-      });
+    void bootstrapSync().then((cleanup) => {
+      cleanupWriteThrough = cleanup;
+    });
 
     return () => {
       cleanupWriteThrough?.();
