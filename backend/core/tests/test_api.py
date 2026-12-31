@@ -68,6 +68,7 @@ class ProfileApiTests(ApiTestCase):
                 "long_break_minutes": 15,
                 "cycle": 4,
                 "active_template_label": "Classic",
+                "active_tag": None,
                 "theme": "dark",
                 "sound_enabled": True,
                 "timezone": "Not/A_Timezone",
@@ -92,6 +93,7 @@ class ProfileApiTests(ApiTestCase):
                 "active_tag": "   ",
                 "theme": "dark",
                 "sound_enabled": True,
+                "timezone": "UTC",
             },
             format="json",
         )
@@ -100,6 +102,37 @@ class ProfileApiTests(ApiTestCase):
         profile = UserProfile.objects.get(user=self.user)
         self.assertIsNone(profile.active_tag)
         self.assertIsNone(response.data["active_tag"])
+
+    def test_put_profile_requires_full_payload(self):
+        response = self.client.put(
+            reverse("profile"),
+            {"focus_minutes": 40},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        profile = UserProfile.objects.get(user=self.user)
+        self.assertEqual(profile.focus_minutes, 25)
+
+    def test_put_profile_rejects_zero_durations(self):
+        response = self.client.put(
+            reverse("profile"),
+            {
+                "focus_minutes": 0,
+                "break_minutes": 5,
+                "long_break_minutes": 15,
+                "cycle": 4,
+                "active_template_label": "Classic",
+                "active_tag": None,
+                "theme": "dark",
+                "sound_enabled": True,
+                "timezone": "UTC",
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("focus_minutes", response.data)
 
 
 class TemplateApiTests(ApiTestCase):
@@ -125,6 +158,65 @@ class TemplateApiTests(ApiTestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
         template = Template.objects.get(user=self.user, label="Custom")
         self.assertFalse(template.is_builtin)
+
+    def test_create_duplicate_template_returns_400(self):
+        payload = {
+            "label": "Custom",
+            "focus": 20,
+            "short_break": 4,
+            "long_break": 12,
+            "cycle": 5,
+        }
+        first = self.client.post(reverse("template-list"), payload, format="json")
+        second = self.client.post(reverse("template-list"), payload, format="json")
+
+        self.assertEqual(first.status_code, status.HTTP_201_CREATED)
+        self.assertEqual(second.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(Template.objects.filter(user=self.user, label="Custom").count(), 1)
+
+    def test_create_template_rejects_zero_durations(self):
+        response = self.client.post(
+            reverse("template-list"),
+            {
+                "label": "Zero",
+                "focus": 0,
+                "short_break": 5,
+                "long_break": 15,
+                "cycle": 4,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertIn("focus", response.data)
+
+    def test_update_template_accepts_full_put_payload(self):
+        created = self.client.post(
+            reverse("template-list"),
+            {
+                "label": "Custom",
+                "focus": 20,
+                "short_break": 4,
+                "long_break": 12,
+                "cycle": 5,
+            },
+            format="json",
+        )
+        response = self.client.put(
+            reverse("template-detail", args=[created.data["id"]]),
+            {
+                "label": "Custom",
+                "focus": 30,
+                "short_break": 6,
+                "long_break": 18,
+                "cycle": 3,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        template = Template.objects.get(pk=created.data["id"])
+        self.assertEqual(template.focus, 30)
 
     def test_cannot_delete_builtin_template(self):
         template = Template.objects.get(user=self.user, label="Classic")

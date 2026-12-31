@@ -386,6 +386,7 @@ async function syncTemplateChanges(
 
     try {
       await templatesApi.update(templateId, {
+        label,
         focus: template.focus,
         short_break: template.shortBreak,
         long_break: template.longBreak,

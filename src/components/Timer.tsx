@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect } from "react";
 import { buildStyles, CircularProgressbar } from "react-circular-progressbar";
 import "react-circular-progressbar/dist/styles.css";
 import { Play, Pause, StepForward, Square } from "lucide-react";
@@ -53,13 +53,6 @@ export default function Timer() {
 
   const soundEnabled = usePreferencesStore((state) => state.soundEnabled);
   const logSession = useSessionHistoryStore((state) => state.logSession);
-
-  // Track prior durations so we only reset the segment when settings change.
-  const prevDurationsRef = useRef({
-    focusMinutes,
-    breakMinutes,
-    longBreakMinutes,
-  });
 
   const logCurrentSegment = useCallback(
     (outcome: "completed" | "skipped" | "stopped") => {
@@ -185,21 +178,6 @@ export default function Timer() {
   );
 
   useEffect(() => {
-    const durationsChanged =
-      prevDurationsRef.current.focusMinutes !== focusMinutes ||
-      prevDurationsRef.current.breakMinutes !== breakMinutes ||
-      prevDurationsRef.current.longBreakMinutes !== longBreakMinutes;
-
-    prevDurationsRef.current = {
-      focusMinutes,
-      breakMinutes,
-      longBreakMinutes,
-    };
-
-    if (!durationsChanged) {
-      return;
-    }
-
     const timer = useTimerStore.getState();
     // Keep an in-progress or paused segment intact, including after sign-in hydrate.
     if (timer.elapsedSeconds > 0 || timer.extensionCount > 0 || !timer.isPaused) {
@@ -211,6 +189,10 @@ export default function Timer() {
       breakMinutes,
       longBreakMinutes,
     });
+
+    if (timer.secondsLeft === newSeconds && timer.plannedSeconds === newSeconds) {
+      return;
+    }
 
     setSecondsLeft(newSeconds);
     resetSegmentTracking(newSeconds);
