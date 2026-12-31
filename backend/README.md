@@ -81,7 +81,10 @@ Test modules:
 
 - `core.tests.test_models` — model defaults and uniqueness constraints
 - `core.tests.test_auth` — sign-up seeding and auth endpoints
-- `core.tests.test_api` — profile/templates/sessions/sync API and permissions
+- `core.tests.test_api` — profile/templates/sessions/sync API, validation, and permissions
+- `core.tests.test_health` — unauthenticated health check and CSRF cookie
+- `core.tests.test_serializers` — tag normalization and timezone validation
+- `core.tests.test_services` — default seeding helpers and local snapshot merge
 - `core.tests.test_smoke` — Google login (mocked) → sync → read-back flow
 
 ## Production deployment

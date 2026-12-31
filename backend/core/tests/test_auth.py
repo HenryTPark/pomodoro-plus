@@ -73,3 +73,38 @@ class AuthUrlTests(TestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_google_login_rejects_blank_authorization_code(self):
+        response = self.client.post(
+            reverse("google_login"),
+            {"code": ""},
+            format="json",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+
+    def test_logout_without_session_is_rejected_or_noop(self):
+        response = self.client.post(reverse("logout"))
+        self.assertIn(
+            response.status_code,
+            {status.HTTP_200_OK, status.HTTP_401_UNAUTHORIZED, status.HTTP_403_FORBIDDEN},
+        )
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_authenticated_user_endpoint_includes_name_fields(self):
+        user = User.objects.create_user(
+            username="erin@example.com",
+            email="erin@example.com",
+            first_name="Erin",
+            last_name="Example",
+        )
+        self.client.force_authenticate(user=user)
+
+        response = self.client.get(reverse("user"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(response.data["first_name"], "Erin")
+        self.assertEqual(response.data["last_name"], "Example")
+        self.assertEqual(
+            set(response.data.keys()),
+            {"pk", "email", "first_name", "last_name"},
+        )
