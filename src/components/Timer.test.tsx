@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Timer from "@/components/Timer";
 import { useSessionHistoryStore } from "@/store/sessionHistoryStore";
+import { useSettingsStore } from "@/store/settingsStore";
 import { useTimerStore } from "@/store/timerStore";
 import { resetStores } from "@/test/resetStores";
 
@@ -123,5 +124,66 @@ describe("Timer", () => {
     expect(useTimerStore.getState().extensionCount).toBe(2);
     expect(useTimerStore.getState().minutesExtended).toBe(6);
     expect(screen.getByText("31:00")).toBeInTheDocument();
+  });
+
+  it("preserves a running timer when settings durations change", async () => {
+    render(<Timer />);
+    fireEvent.click(screen.getByTitle("Start timer"));
+    await act(async () => {
+      vi.advanceTimersByTime(3000);
+    });
+
+    act(() => {
+      useSettingsStore.getState().setFocusMinutes(40);
+    });
+
+    expect(useTimerStore.getState()).toMatchObject({
+      isPaused: false,
+      mode: "focus",
+      secondsLeft: 1497,
+      elapsedSeconds: 3,
+      plannedSeconds: 1500,
+    });
+    expect(screen.getByText("24:57")).toBeInTheDocument();
+  });
+
+  it("preserves a paused in-progress timer when settings durations change", async () => {
+    render(<Timer />);
+    fireEvent.click(screen.getByTitle("Start timer"));
+    await act(async () => {
+      vi.advanceTimersByTime(4000);
+    });
+    fireEvent.click(screen.getByTitle("Pause timer"));
+
+    act(() => {
+      useSettingsStore.getState().setFocusMinutes(40);
+    });
+
+    expect(useTimerStore.getState()).toMatchObject({
+      isPaused: true,
+      mode: "focus",
+      secondsLeft: 1496,
+      elapsedSeconds: 4,
+      plannedSeconds: 1500,
+    });
+    expect(screen.getByText("24:56")).toBeInTheDocument();
+  });
+
+  it("updates the displayed duration when settings change while idle", () => {
+    render(<Timer />);
+    expect(screen.getByText("25:00")).toBeInTheDocument();
+
+    act(() => {
+      useSettingsStore.getState().setFocusMinutes(40);
+    });
+
+    expect(useTimerStore.getState()).toMatchObject({
+      isPaused: true,
+      mode: "focus",
+      secondsLeft: 40 * 60,
+      elapsedSeconds: 0,
+      plannedSeconds: 40 * 60,
+    });
+    expect(screen.getByText("40:00")).toBeInTheDocument();
   });
 });
