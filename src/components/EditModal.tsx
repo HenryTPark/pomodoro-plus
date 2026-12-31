@@ -20,7 +20,6 @@ export default function EditModal() {
   const {
     templateLabel,
     templates,
-    updateTemplate,
     changeTemplate,
     setTemplateLabel,
   } = useSettingsStore();

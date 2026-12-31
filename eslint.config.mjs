@@ -15,6 +15,10 @@ const eslintConfig = defineConfig([
     // Python virtualenv lives under backend/ and contains third-party JS.
     "**/.venv/**",
     "**/venv/**",
+    "coverage/**",
+    "playwright-report/**",
+    "test-results/**",
+    "blob-report/**",
   ]),
 ]);
 

@@ -4,7 +4,7 @@ import React from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
-interface BackButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {}
+type BackButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement>;
 
 export default function BackButton({ ...props }: BackButtonProps) {
   return (

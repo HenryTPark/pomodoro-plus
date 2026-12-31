@@ -4,7 +4,7 @@ import React from 'react';
 import { Settings } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
-interface SettingsButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {}
+type SettingsButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement>;
 
 export default function SettingsButton({ ...props }: SettingsButtonProps) {
   return (
