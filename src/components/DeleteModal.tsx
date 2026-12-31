@@ -12,7 +12,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { useSettingsStore } from "@/store";
+import { isBuiltinTemplateLabel, useSettingsStore } from "@/store";
 
 export default function DeleteModal() {
   const {
@@ -25,8 +25,8 @@ export default function DeleteModal() {
   const [open, setOpen] = useState(false);
 
   const handleOpenChange = (isOpen: boolean) => {
-    if (isOpen && templateLabel === "Classic") {
-      alert("You cannot delete the Classic Template");
+    if (isOpen && isBuiltinTemplateLabel(templateLabel)) {
+      alert("Built-in templates cannot be deleted.");
       return;
     }
     setOpen(isOpen);
@@ -50,6 +50,7 @@ export default function DeleteModal() {
           variant="ghost"
           size="icon"
           title="Delete template"
+          aria-label="Delete template"
           className="cursor-pointer"
         >
           <Trash2 className="size-8" />

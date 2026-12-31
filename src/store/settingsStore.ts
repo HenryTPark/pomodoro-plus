@@ -15,6 +15,7 @@ export interface Templates {
 
 export const MAX_TEMPLATES = 10;
 export const MAX_TAG_LENGTH = 50;
+export const MAX_TEMPLATE_LABEL_LENGTH = 100;
 
 /** Trim whitespace; empty → null; cap length; preserve case. */
 export function normalizeTag(value: string | null | undefined): string | null {
@@ -83,6 +84,14 @@ export const defaultTemplates: Templates = {
     cycle: 3,
   },
 };
+
+export function isBuiltinTemplateLabel(label: string): boolean {
+  return Object.prototype.hasOwnProperty.call(defaultTemplates, label);
+}
+
+export function normalizeTemplateLabel(value: string): string {
+  return value.trim().slice(0, MAX_TEMPLATE_LABEL_LENGTH);
+}
 
 type PersistedSettings = Pick<
   SettingsState,

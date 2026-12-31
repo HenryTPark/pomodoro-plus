@@ -18,7 +18,14 @@ export function getApiBaseUrl(): string {
   return API_BASE_URL;
 }
 
-function getCsrfToken(): string | null {
+interface HealthResponse {
+  status: string;
+  csrfToken?: string;
+}
+
+let csrfTokenMemory: string | null = null;
+
+function readCsrfCookie(): string | null {
   if (typeof document === "undefined") {
     return null;
   }
@@ -34,6 +41,21 @@ function getCsrfToken(): string | null {
   return decodeURIComponent(match.slice("csrftoken=".length));
 }
 
+function getCsrfToken(): string | null {
+  return readCsrfCookie() ?? csrfTokenMemory;
+}
+
+function rememberCsrfToken(token: string | undefined): void {
+  if (token) {
+    csrfTokenMemory = token;
+  }
+}
+
+export function clearCsrfToken(): void {
+  csrfTokenMemory = null;
+  csrfBootstrapPromise = null;
+}
+
 let csrfBootstrapPromise: Promise<void> | null = null;
 
 async function ensureCsrfCookie(signal?: AbortSignal | null): Promise<void> {
@@ -42,8 +64,10 @@ async function ensureCsrfCookie(signal?: AbortSignal | null): Promise<void> {
   }
 
   if (!csrfBootstrapPromise) {
-    csrfBootstrapPromise = apiRequest("/api/health/", { signal })
-      .then(() => undefined)
+    csrfBootstrapPromise = apiRequest<HealthResponse>("/api/health/", { signal })
+      .then((body) => {
+        rememberCsrfToken(body?.csrfToken);
+      })
       .catch((error) => {
         csrfBootstrapPromise = null;
         throw error;
@@ -105,6 +129,15 @@ export async function apiRequest<T>(
 
   if (!response.ok) {
     throw new ApiError(response.status, body);
+  }
+
+  if (
+    body &&
+    typeof body === "object" &&
+    "csrfToken" in body &&
+    typeof (body as HealthResponse).csrfToken === "string"
+  ) {
+    rememberCsrfToken((body as HealthResponse).csrfToken);
   }
 
   return body as T;

@@ -14,13 +14,17 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useSettingsStore } from "@/store";
+import {
+  isBuiltinTemplateLabel,
+  MAX_TEMPLATE_LABEL_LENGTH,
+  normalizeTemplateLabel,
+  useSettingsStore,
+} from "@/store";
 
 export default function EditModal() {
   const {
     templateLabel,
     templates,
-    updateTemplate,
     changeTemplate,
     setTemplateLabel,
   } = useSettingsStore();
@@ -28,8 +32,8 @@ export default function EditModal() {
   const [newName, setNewName] = useState("");
 
   const handleOpenChange = (isOpen: boolean) => {
-    if (isOpen && templateLabel === "Classic") {
-      alert("You cannot edit the Classic Template");
+    if (isOpen && isBuiltinTemplateLabel(templateLabel)) {
+      alert("Built-in templates cannot be renamed.");
       return;
     }
     setNewName("");
@@ -37,29 +41,30 @@ export default function EditModal() {
   };
 
   function handleEdit() {
-    if (!newName.trim()) {
+    const label = normalizeTemplateLabel(newName);
+    if (!label) {
       alert("Please enter a template name.");
       return;
     }
 
-    if (templates.hasOwnProperty(newName) && newName !== templateLabel) {
-      alert(`${newName} Template is already in use.`);
+    if (templates.hasOwnProperty(label) && label !== templateLabel) {
+      alert(`${label} Template is already in use.`);
       return;
     }
 
     const currentTemplate = templates[templateLabel];
 
     // Delete old name and add new name if different
-    if (newName !== templateLabel) {
+    if (label !== templateLabel) {
       useSettingsStore.setState((state) => {
         const newTemplates = { ...state.templates };
         delete newTemplates[templateLabel];
-        newTemplates[newName] = currentTemplate;
+        newTemplates[label] = currentTemplate;
         return { templates: newTemplates };
       });
 
       changeTemplate(currentTemplate);
-      setTemplateLabel(newName);
+      setTemplateLabel(label);
     }
 
     setOpen(false);
@@ -72,6 +77,7 @@ export default function EditModal() {
           variant="ghost"
           size="icon"
           title="Edit template"
+          aria-label="Edit template"
           className="cursor-pointer"
         >
           <Edit2 className="size-8" />
@@ -101,6 +107,7 @@ export default function EditModal() {
               className="text-2xl md:text-2xl font-semibold placeholder:text-2xl h-12"
               placeholder={templateLabel}
               value={newName}
+              maxLength={MAX_TEMPLATE_LABEL_LENGTH}
               onChange={(e) => setNewName(e.target.value)}
             />
           </div>

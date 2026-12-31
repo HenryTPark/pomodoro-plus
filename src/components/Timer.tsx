@@ -200,7 +200,13 @@ export default function Timer() {
       return;
     }
 
-    const newSeconds = getSecondsForMode(useTimerStore.getState().mode, {
+    const timer = useTimerStore.getState();
+    // Keep an in-progress or paused segment intact, including after sign-in hydrate.
+    if (timer.elapsedSeconds > 0 || timer.extensionCount > 0 || !timer.isPaused) {
+      return;
+    }
+
+    const newSeconds = getSecondsForMode(timer.mode, {
       focusMinutes,
       breakMinutes,
       longBreakMinutes,
@@ -240,7 +246,10 @@ export default function Timer() {
     longBreakMinutes,
   });
 
-  const percentage = Math.round((secondsLeft / totalSeconds) * 100);
+  const percentage = Math.min(
+    100,
+    Math.max(0, Math.round((secondsLeft / totalSeconds) * 100)),
+  );
 
   const minutes = Math.floor(secondsLeft / 60);
   const seconds = secondsLeft % 60;
@@ -290,7 +299,11 @@ export default function Timer() {
         </p>
       </div>
 
-      <div className={`aspect-square w-full ${timerContentWidth}`}>
+      <div
+        className={`aspect-square w-full ${timerContentWidth}`}
+        role="timer"
+        aria-label={`${modeLabel} ${minutes}:${seconds.toString().padStart(2, "0")} remaining`}
+      >
         <CircularProgressbar
           value={percentage}
           text={`${minutes}:${seconds.toString().padStart(2, "0")}`}
@@ -304,6 +317,7 @@ export default function Timer() {
           size="xl"
           onClick={() => addTime(1)}
           title="Add 1 minute"
+          aria-label="Add 1 minute"
           className={`${timerButtonClass} text-2xl font-semibold max-[360px]:text-xl`}
         >
           +1
@@ -314,6 +328,7 @@ export default function Timer() {
           size="xl"
           onClick={stop}
           title="Stop timer"
+          aria-label="Stop timer"
           className={timerButtonClass}
         >
           <Square className="size-7 max-[360px]:size-6" />
@@ -324,6 +339,7 @@ export default function Timer() {
             size="xl"
             onClick={() => setPaused(false)}
             title="Start timer"
+            aria-label="Start timer"
             variant="outline"
             className={timerButtonClass}
           >
@@ -334,6 +350,7 @@ export default function Timer() {
             size="xl"
             onClick={() => setPaused(true)}
             title="Pause timer"
+            aria-label="Pause timer"
             variant="outline"
             className={timerButtonClass}
           >
@@ -349,6 +366,7 @@ export default function Timer() {
             setPaused(false);
           }}
           title="Skip to next session"
+          aria-label="Skip to next session"
           className={timerButtonClass}
         >
           <StepForward className="size-7 max-[360px]:size-6" />
@@ -359,6 +377,7 @@ export default function Timer() {
           size="xl"
           onClick={() => addTime(5)}
           title="Add 5 minutes"
+          aria-label="Add 5 minutes"
           className={`${timerButtonClass} text-2xl font-semibold max-[360px]:text-xl`}
         >
           +5

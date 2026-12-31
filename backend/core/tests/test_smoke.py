@@ -41,7 +41,9 @@ class LoginSyncSmokeTests(TestCase):
     def test_google_login_then_sync_local_snapshot(self, _mock_token, _mock_user_info):
         health = self.client.get(reverse("health"))
         self.assertEqual(health.status_code, status.HTTP_200_OK)
-        csrf_token = self.client.cookies["csrftoken"].value
+        self.assertEqual(health.json()["status"], "ok")
+        self.assertTrue(health.json().get("csrfToken"))
+        csrf_token = health.json()["csrfToken"]
 
         login_response = self.client.post(
             reverse("google_login"),

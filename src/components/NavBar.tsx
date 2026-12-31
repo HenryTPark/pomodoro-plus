@@ -37,6 +37,8 @@ export default function NavBar() {
               size="xl"
               onClick={() => setView("timer")}
               title="Timer"
+              aria-label="Timer"
+              aria-current={view === "timer" ? "page" : undefined}
               className={navButtonClass}
             >
               <div className="flex justify-around items-center">
@@ -49,6 +51,8 @@ export default function NavBar() {
               size="xl"
               onClick={() => setView("history")}
               title="History"
+              aria-label="History"
+              aria-current={view === "history" ? "page" : undefined}
               className={navButtonClass}
             >
               <div className="flex justify-around items-center">
@@ -61,6 +65,8 @@ export default function NavBar() {
               size="xl"
               onClick={() => setView("settings")}
               title="Settings"
+              aria-label="Settings"
+              aria-current={view === "settings" ? "page" : undefined}
               className={navButtonClass}
             >
               <div className="flex justify-around items-center">

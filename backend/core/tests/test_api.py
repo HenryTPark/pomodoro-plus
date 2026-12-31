@@ -134,6 +134,25 @@ class TemplateApiTests(ApiTestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertTrue(Template.objects.filter(pk=template.pk).exists())
 
+    def test_cannot_rename_builtin_template(self):
+        template = Template.objects.get(user=self.user, label="Deep Work")
+
+        response = self.client.put(
+            reverse("template-detail", args=[template.pk]),
+            {
+                "label": "Deep Work Renamed",
+                "focus": template.focus,
+                "short_break": template.short_break,
+                "long_break": template.long_break,
+                "cycle": template.cycle,
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        template.refresh_from_db()
+        self.assertEqual(template.label, "Deep Work")
+
     def test_templates_scoped_to_user(self):
         other = User.objects.create_user(username="other@example.com", email="other@example.com")
         seed_user_defaults(other)
@@ -166,6 +185,23 @@ class SessionApiTests(ApiTestCase):
         event = SessionEvent.objects.get(user=self.user, client_id="local-1")
         self.assertIsNone(event.tag)
         self.assertIsNone(response.data["tag"])
+
+        duplicate = self.client.post(
+            reverse("session-list"),
+            {
+                "event_type": "completed",
+                "mode": "focus",
+                "template_label": "Classic",
+                "session_count": 1,
+                "duration_seconds": 1500,
+                "client_id": "local-1",
+                "occurred_at": "2026-06-22T10:00:00Z",
+            },
+            format="json",
+        )
+        self.assertEqual(duplicate.status_code, status.HTTP_200_OK)
+        self.assertEqual(SessionEvent.objects.filter(user=self.user).count(), 1)
+        self.assertEqual(duplicate.data["client_id"], "local-1")
 
     def test_create_session_with_tag(self):
         response = self.client.post(

@@ -173,7 +173,7 @@ export default function History() {
                 value={outcome}
                 onValueChange={(value) => setOutcome(value as OutcomeFilter)}
               >
-                <SelectTrigger className="w-full cursor-pointer sm:w-36" size="sm">
+                <SelectTrigger className="w-full cursor-pointer sm:w-36" size="sm" aria-label="Filter by outcome">
                   <SelectValue placeholder="Outcome" />
                 </SelectTrigger>
                 <SelectContent>
@@ -190,7 +190,7 @@ export default function History() {
                   setExtended(value as ExtendedFilter)
                 }
               >
-                <SelectTrigger className="w-full cursor-pointer sm:w-36" size="sm">
+                <SelectTrigger className="w-full cursor-pointer sm:w-36" size="sm" aria-label="Filter by extensions">
                   <SelectValue placeholder="Extensions" />
                 </SelectTrigger>
                 <SelectContent>
@@ -203,7 +203,7 @@ export default function History() {
                 value={mode}
                 onValueChange={(value) => setMode(value as ModeFilter)}
               >
-                <SelectTrigger className="w-full cursor-pointer sm:w-36" size="sm">
+                <SelectTrigger className="w-full cursor-pointer sm:w-36" size="sm" aria-label="Filter by mode">
                   <SelectValue placeholder="Mode" />
                 </SelectTrigger>
                 <SelectContent>
@@ -215,7 +215,7 @@ export default function History() {
               </Select>
 
               <Select value={template} onValueChange={setTemplate}>
-                <SelectTrigger className="w-full cursor-pointer sm:w-44" size="sm">
+                <SelectTrigger className="w-full cursor-pointer sm:w-44" size="sm" aria-label="Filter by template">
                   <SelectValue placeholder="Template" />
                 </SelectTrigger>
                 <SelectContent>
@@ -229,7 +229,7 @@ export default function History() {
               </Select>
 
               <Select value={tag} onValueChange={setTag}>
-                <SelectTrigger className="w-full cursor-pointer sm:w-44" size="sm">
+                <SelectTrigger className="w-full cursor-pointer sm:w-44" size="sm" aria-label="Filter by tag">
                   <SelectValue placeholder="Tag" />
                 </SelectTrigger>
                 <SelectContent>
@@ -250,6 +250,7 @@ export default function History() {
                     size="sm"
                     variant={range === option.value ? "secondary" : "ghost"}
                     onClick={() => setRange(option.value)}
+                    aria-pressed={range === option.value}
                     className="cursor-pointer"
                   >
                     {option.label}

@@ -3,6 +3,7 @@ import {
   ApiError,
   authApi,
   buildGoogleAuthUrl,
+  clearCsrfToken,
   type AuthUser,
 } from "@/lib/api";
 
@@ -128,6 +129,8 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       const deadline = AbortSignal.timeout(SERVER_WAKE_TIMEOUT_MS);
       await waitForServer(deadline);
       const user = await authApi.loginWithGoogleCode(code, deadline);
+      // Django rotates the CSRF secret on login; drop any pre-login token.
+      clearCsrfToken();
       setAuthenticated(set, user);
     } catch (error) {
       logAuthError("completeGoogleLogin failed", error);
@@ -145,6 +148,7 @@ export const useAuthStore = create<AuthState>()((set, get) => ({
       logAuthError("logout failed", error);
       // Clear local auth either way so the UI reflects logged-out state.
     } finally {
+      clearCsrfToken();
       set({ user: null, status: "unauthenticated" });
     }
   },

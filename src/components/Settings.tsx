@@ -154,7 +154,7 @@ export default function Settings() {
                 Preferences
               </h2>
               <p className="truncate text-[clamp(0.85rem,1.8vh,1.05rem)] text-muted-foreground">
-                Saved to this browser.
+                Theme and sound stay on this browser, and sync when signed in.
               </p>
             </div>
 
@@ -164,7 +164,11 @@ export default function Settings() {
                   Theme
                 </p>
                 <Select value={theme} onValueChange={setTheme}>
-                  <SelectTrigger className="w-full cursor-pointer" size="sm">
+                  <SelectTrigger
+                    className="w-full cursor-pointer"
+                    size="sm"
+                    aria-label="Theme"
+                  >
                     <SelectValue placeholder="Select theme" />
                   </SelectTrigger>
                   <SelectContent>
@@ -184,6 +188,7 @@ export default function Settings() {
                   size="sm"
                   className="w-full cursor-pointer"
                   onClick={toggleSoundEnabled}
+                  aria-pressed={soundEnabled}
                 >
                   {soundEnabled ? "Sound on" : "Sound off"}
                 </Button>

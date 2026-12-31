@@ -7,6 +7,7 @@ verifiable end to end.
 
 from django.contrib import admin
 from django.http import JsonResponse
+from django.middleware.csrf import get_token
 from django.urls import include, path
 from django.views.decorators.csrf import ensure_csrf_cookie
 
@@ -14,8 +15,10 @@ from core.urls import api_urlpatterns, auth_urlpatterns
 
 
 @ensure_csrf_cookie
-def healthcheck(_request):
-    return JsonResponse({"status": "ok"})
+def healthcheck(request):
+    # Cross-origin frontends cannot read the API CSRF cookie, so expose the
+    # token in the JSON body for credentialed browser clients.
+    return JsonResponse({"status": "ok", "csrfToken": get_token(request)})
 
 
 urlpatterns = [

@@ -4,7 +4,7 @@ AI Insights read a signed-in user's Pomodoro history and returned a structured c
 
 The working tree this feature shipped in is tagged [`ai-insights-archive`](https://github.com/HenryTPark/pomodoro-plus/tree/ai-insights-archive) (`7c4bbfc`). Check that tag out to run it again.
 
-The feature is being retired because the always-on pieces cost more than a portfolio app with little traffic can justify: a paid Render worker, Redis, and OpenAI usage. The timer, Google sign-in, and sync do not need any of that. The target shape is a Render free web service, Neon free Postgres, and Vercel Hobby.
+The feature was retired because the always-on pieces cost more than a portfolio app with little traffic can justify: a paid Render worker, Redis, and OpenAI usage. The timer, Google sign-in, and sync do not need any of that. The target shape is a Render free web service, Neon free Postgres, and Vercel Hobby.
 
 ## What the user saw
 

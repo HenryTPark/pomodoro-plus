@@ -490,7 +490,24 @@ export function teardownSync(): void {
   }
 }
 
+async function refreshTemplateIds(): Promise<void> {
+  const templates = await templatesApi.list();
+  templateIdByLabel = new Map(
+    templates.map((template) => [template.label, template.id]),
+  );
+}
+
 export async function bootstrapSync(): Promise<() => void> {
-  await performInitialSync();
+  try {
+    await performInitialSync();
+  } catch (error) {
+    console.error("[sync] initial sync failed; continuing with local data", error);
+    try {
+      await refreshTemplateIds();
+    } catch (listError) {
+      console.error("[sync] template list failed after sync error", listError);
+    }
+  }
+
   return setupWriteThrough();
 }

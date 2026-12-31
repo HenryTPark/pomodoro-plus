@@ -18,11 +18,43 @@ const signInErrors = {
   failed: "Couldn’t start Google sign-in.",
 };
 
+function SignInStatusPanel({
+  signInStatus,
+  onRetry,
+  compact,
+}: {
+  signInStatus: "waking" | "unreachable" | "timeout" | "failed";
+  onRetry: () => void;
+  compact: boolean;
+}) {
+  return (
+    <div
+      className={
+        compact
+          ? "absolute right-0 top-full z-20 mt-2 w-64 space-y-2 rounded-md border bg-card p-3 text-sm text-card-foreground shadow-md"
+          : "space-y-2"
+      }
+    >
+      {signInStatus === "waking" ? (
+        <ServerWaking />
+      ) : (
+        <>
+          <p role="alert">{signInErrors[signInStatus]}</p>
+          <Button size="sm" onClick={onRetry}>
+            Retry
+          </Button>
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function AuthControls({ compact = false }: AuthControlsProps) {
   const { user, status, signInStatus, loginWithGoogle, logout } = useAuthStore();
 
   const isLoading = status === "idle" || status === "loading";
   const displayName = getAuthDisplayName(user);
+  const retrySignIn = () => void loginWithGoogle();
 
   if (compact) {
     if (isLoading) {
@@ -31,6 +63,7 @@ export default function AuthControls({ compact = false }: AuthControlsProps) {
           variant="secondary"
           size="xl"
           disabled
+          aria-label="Checking sign-in status"
           className={`${compactButtonClass} cursor-default`}
         >
           <span className="text-sm">…</span>
@@ -45,6 +78,7 @@ export default function AuthControls({ compact = false }: AuthControlsProps) {
           size="xl"
           onClick={() => void logout()}
           title={`Sign out (${displayName})`}
+          aria-label={`Sign out (${displayName})`}
           className={`${compactButtonClass} cursor-pointer`}
         >
           <LogOut className="size-7" />
@@ -57,7 +91,7 @@ export default function AuthControls({ compact = false }: AuthControlsProps) {
         <Button
           variant="secondary"
           size="xl"
-          onClick={() => void loginWithGoogle()}
+          onClick={retrySignIn}
           title="Sign in with Google"
           aria-label="Sign in with Google"
           disabled={signInStatus === "waking"}
@@ -66,18 +100,11 @@ export default function AuthControls({ compact = false }: AuthControlsProps) {
           <LogIn className="size-7" />
         </Button>
         {signInStatus !== "idle" && (
-          <div className="absolute right-0 top-full z-20 mt-2 w-64 space-y-2 rounded-md border bg-card p-3 text-sm text-card-foreground shadow-md">
-            {signInStatus === "waking" ? (
-              <ServerWaking />
-            ) : (
-              <>
-                <p role="alert">{signInErrors[signInStatus]}</p>
-                <Button size="sm" onClick={() => void loginWithGoogle()}>
-                  Retry
-                </Button>
-              </>
-            )}
-          </div>
+          <SignInStatusPanel
+            signInStatus={signInStatus}
+            onRetry={retrySignIn}
+            compact
+          />
         )}
       </div>
     );
@@ -111,12 +138,19 @@ export default function AuthControls({ compact = false }: AuthControlsProps) {
             variant="default"
             size="sm"
             className="w-full cursor-pointer sm:w-auto"
-            onClick={() => void loginWithGoogle()}
+            onClick={retrySignIn}
             disabled={isLoading || signInStatus === "waking"}
           >
             <LogIn className="size-4" />
             Sign in with Google
           </Button>
+          {signInStatus !== "idle" && (
+            <SignInStatusPanel
+              signInStatus={signInStatus}
+              onRetry={retrySignIn}
+              compact={false}
+            />
+          )}
         </div>
       )}
     </div>
